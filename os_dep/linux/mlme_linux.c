@@ -238,7 +238,9 @@ void rtw_report_sec_ie(_adapter *adapter, u8 authmode, u8 *sec_ie)
 
 void rtw_indicate_sta_assoc_event(_adapter *padapter, struct sta_info *psta)
 {
+#ifdef CONFIG_WIRELESS_EXT
 	union iwreq_data wrqu;
+#endif
 	struct sta_priv *pstapriv = &padapter->stapriv;
 
 	if (psta == NULL)
@@ -250,14 +252,11 @@ void rtw_indicate_sta_assoc_event(_adapter *padapter, struct sta_info *psta)
 	if (pstapriv->sta_aid[psta->cmn.aid - 1] != psta)
 		return;
 
-
-	wrqu.addr.sa_family = ARPHRD_ETHER;
-
-	_rtw_memcpy(wrqu.addr.sa_data, psta->cmn.mac_addr, ETH_ALEN);
-
 	RTW_INFO("+rtw_indicate_sta_assoc_event\n");
 
 #ifdef CONFIG_WIRELESS_EXT
+	wrqu.addr.sa_family = ARPHRD_ETHER;
+	_rtw_memcpy(wrqu.addr.sa_data, psta->cmn.mac_addr, ETH_ALEN);
 	wireless_send_event(padapter->pnetdev, IWEVREGISTERED, &wrqu, NULL);
 #endif
 
@@ -265,7 +264,9 @@ void rtw_indicate_sta_assoc_event(_adapter *padapter, struct sta_info *psta)
 
 void rtw_indicate_sta_disassoc_event(_adapter *padapter, struct sta_info *psta)
 {
+#ifdef CONFIG_WIRELESS_EXT
 	union iwreq_data wrqu;
+#endif
 	struct sta_priv *pstapriv = &padapter->stapriv;
 
 	if (psta == NULL)
@@ -277,14 +278,11 @@ void rtw_indicate_sta_disassoc_event(_adapter *padapter, struct sta_info *psta)
 	if (pstapriv->sta_aid[psta->cmn.aid - 1] != psta)
 		return;
 
-
-	wrqu.addr.sa_family = ARPHRD_ETHER;
-
-	_rtw_memcpy(wrqu.addr.sa_data, psta->cmn.mac_addr, ETH_ALEN);
-
 	RTW_INFO("+rtw_indicate_sta_disassoc_event\n");
 
 #ifdef CONFIG_WIRELESS_EXT
+	wrqu.addr.sa_family = ARPHRD_ETHER;
+	_rtw_memcpy(wrqu.addr.sa_data, psta->cmn.mac_addr, ETH_ALEN);
 	wireless_send_event(padapter->pnetdev, IWEVEXPIRED, &wrqu, NULL);
 #endif
 

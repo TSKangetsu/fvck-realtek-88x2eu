@@ -17,6 +17,13 @@
 #include <drv_types.h>
 #include <hal_data.h>
 
+#ifndef RHEL_RELEASE_VERSION
+#define RHEL_RELEASE_VERSION(a, b) (((a) << 8) + (b))
+#endif
+#ifndef RHEL_RELEASE_CODE
+#define RHEL_RELEASE_CODE 0
+#endif
+
 #ifdef CONFIG_IOCTL_CFG80211
 
 #ifndef DBG_RTW_CFG80211_STA_PARAM
@@ -1031,31 +1038,34 @@ exit:
 */
 int rtw_cfg80211_check_bss(_adapter *padapter)
 {
-	// WLAN_BSSID_EX  *pnetwork = &(padapter->mlmeextpriv.mlmext_info.network);
+	WLAN_BSSID_EX  *pnetwork = &(padapter->mlmeextpriv.mlmext_info.network);
 	struct cfg80211_bss *bss = NULL;
-	// struct ieee80211_channel *notify_channel = NULL;
-	// u32 freq;
+	struct ieee80211_channel *notify_channel = NULL;
+	u32 freq;
 
-// 	if (!(pnetwork) || !(padapter->rtw_wdev))
-// 		return _FALSE;
+	if (!(pnetwork) || !(padapter->rtw_wdev))
+		return _FALSE;
 
-// 	freq = rtw_ch2freq(pnetwork->Configuration.DSConfig);
-// 	notify_channel = ieee80211_get_channel(padapter->rtw_wdev->wiphy, freq);
-// 	bss = cfg80211_get_bss(padapter->rtw_wdev->wiphy, notify_channel,
-// 			pnetwork->MacAddress, pnetwork->Ssid.Ssid,
-// 			pnetwork->Ssid.SsidLength,
-// #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0)
-// 			pnetwork->InfrastructureMode == Ndis802_11Infrastructure?IEEE80211_BSS_TYPE_ESS:IEEE80211_BSS_TYPE_IBSS,
-// 			IEEE80211_PRIVACY(pnetwork->Privacy));
-// #else
-// 			pnetwork->InfrastructureMode == Ndis802_11Infrastructure?WLAN_CAPABILITY_ESS:WLAN_CAPABILITY_IBSS, pnetwork->InfrastructureMode == Ndis802_11Infrastructure?WLAN_CAPABILITY_ESS:WLAN_CAPABILITY_IBSS);
-// #endif
+	freq = rtw_ch2freq(pnetwork->Configuration.DSConfig);
+	notify_channel = ieee80211_get_channel(padapter->rtw_wdev->wiphy, freq);
+	bss = cfg80211_get_bss(padapter->rtw_wdev->wiphy, notify_channel,
+			pnetwork->MacAddress, pnetwork->Ssid.Ssid,
+			pnetwork->Ssid.SsidLength,
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0)
+			pnetwork->InfrastructureMode == Ndis802_11Infrastructure ? IEEE80211_BSS_TYPE_ESS : IEEE80211_BSS_TYPE_IBSS,
+			IEEE80211_PRIVACY(pnetwork->Privacy));
+#else
+			pnetwork->InfrastructureMode == Ndis802_11Infrastructure ? WLAN_CAPABILITY_ESS : WLAN_CAPABILITY_IBSS,
+			pnetwork->InfrastructureMode == Ndis802_11Infrastructure ? WLAN_CAPABILITY_ESS : WLAN_CAPABILITY_IBSS);
+#endif
 
-// #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 9, 0)
-// 	cfg80211_put_bss(padapter->rtw_wdev->wiphy, bss);
-// #else
-// 	cfg80211_put_bss(bss);
-// #endif
+	if (bss) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 9, 0)
+		cfg80211_put_bss(padapter->rtw_wdev->wiphy, bss);
+#else
+		cfg80211_put_bss(bss);
+#endif
+	}
 
 	return bss != NULL;
 }
@@ -2857,9 +2867,15 @@ static int cfg80211_rtw_change_iface(struct wiphy *wiphy,
 	if (type == NL80211_IFTYPE_MONITOR) {
 		rtw_ps_deny(padapter, PS_DENY_MONITOR_MODE);
 		LeaveAllPowerSaveMode(padapter);
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 10, 0))
+		ndev->mtu = WLAN_DATA_MAXLEN;
+#endif
 	} else if (old_type == NL80211_IFTYPE_MONITOR) {
 		/* driver in moniter mode in last time */
 		rtw_ps_deny_cancel(padapter, PS_DENY_MONITOR_MODE);
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 10, 0))
+		ndev->mtu = ETH_DATA_LEN;
+#endif
 	}
 
 	switch (type) {
@@ -3041,30 +3057,30 @@ u32 rtw_cfg80211_wait_scan_req_empty(_adapter *adapter, u32 timeout_ms)
 
 void rtw_cfg80211_unlink_bss(_adapter *padapter, struct wlan_network *pnetwork)
 {
-// 	struct wireless_dev *pwdev = padapter->rtw_wdev;
-// 	struct wiphy *wiphy = pwdev->wiphy;
-// 	struct cfg80211_bss *bss = NULL;
+	struct wireless_dev *pwdev = padapter->rtw_wdev;
+	struct wiphy *wiphy = pwdev->wiphy;
+	struct cfg80211_bss *bss = NULL;
 
-// 	bss = cfg80211_get_bss(wiphy, NULL/*notify_channel*/,
-// 		pnetwork->network.MacAddress, pnetwork->network.Ssid.Ssid,
-// 		pnetwork->network.Ssid.SsidLength,
-// #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0)
-// 		pnetwork->network.InfrastructureMode == Ndis802_11Infrastructure?IEEE80211_BSS_TYPE_ESS:IEEE80211_BSS_TYPE_IBSS,
-// 		IEEE80211_PRIVACY(pnetwork->network.Privacy));
-// #else
-// 		pnetwork->network.InfrastructureMode == Ndis802_11Infrastructure?WLAN_CAPABILITY_ESS:WLAN_CAPABILITY_IBSS,
-// 		pnetwork->network.InfrastructureMode == Ndis802_11Infrastructure?WLAN_CAPABILITY_ESS:WLAN_CAPABILITY_IBSS);
-// #endif
+	bss = cfg80211_get_bss(wiphy, NULL/*notify_channel*/,
+		pnetwork->network.MacAddress, pnetwork->network.Ssid.Ssid,
+		pnetwork->network.Ssid.SsidLength,
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0)
+		pnetwork->network.InfrastructureMode == Ndis802_11Infrastructure ? IEEE80211_BSS_TYPE_ESS : IEEE80211_BSS_TYPE_IBSS,
+		IEEE80211_PRIVACY(pnetwork->network.Privacy));
+#else
+		pnetwork->network.InfrastructureMode == Ndis802_11Infrastructure ? WLAN_CAPABILITY_ESS : WLAN_CAPABILITY_IBSS,
+		pnetwork->network.InfrastructureMode == Ndis802_11Infrastructure ? WLAN_CAPABILITY_ESS : WLAN_CAPABILITY_IBSS);
+#endif
 
-// 	if (bss) {
-// 		cfg80211_unlink_bss(wiphy, bss);
-// 		RTW_INFO("%s(): cfg80211_unlink %s!!\n", __func__, pnetwork->network.Ssid.Ssid);
-// #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 9, 0)
-// 		cfg80211_put_bss(padapter->rtw_wdev->wiphy, bss);
-// #else
-// 		cfg80211_put_bss(bss);
-// #endif
-// 	}
+	if (bss) {
+		cfg80211_unlink_bss(wiphy, bss);
+		RTW_INFO("%s(): cfg80211_unlink %s!!\n", __func__, pnetwork->network.Ssid.Ssid);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 9, 0)
+		cfg80211_put_bss(padapter->rtw_wdev->wiphy, bss);
+#else
+		cfg80211_put_bss(bss);
+#endif
+	}
 	return;
 }
 
@@ -7194,116 +7210,42 @@ exit:
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 8, 0))
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 2)) || (RHEL_RELEASE_CODE >= RHEL_RELEASE_VERSION(9, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 2)) || (RHEL_RELEASE_CODE >= RHEL_RELEASE_VERSION(9, 0)) || defined(CONFIG_ACK_5_15_LTS_KERNEL)
 static int cfg80211_rtw_get_channel(struct wiphy *wiphy, struct wireless_dev *wdev, unsigned int link_id, struct cfg80211_chan_def *chandef)
 #else
 static int cfg80211_rtw_get_channel(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_chan_def *chandef)
 #endif
 {
-	_adapter *padapter= wiphy_to_adapter(wiphy);
-	int channel;
-	int control_freq;
-	int center_freq;
-	int center_freq2=0;
-	int width;
-	int band;
-	int bandWidth;
-	int offset;
-  
-	struct dvobj_priv *dvobj;
-	struct net_device *ndev = wdev->netdev;
-	HAL_DATA_TYPE	*pHalData = GET_HAL_DATA(padapter);
+	_adapter *padapter = wiphy_to_adapter(wiphy);
+	struct mlme_ext_priv *mlmeext = &(padapter->mlmeextpriv);
+	u8 ch = 0, bw = 0, offset = 0, ht_option = 0;
+	u8 report = 0;
 
-	if (!ndev)
-  		return -ENODEV;
-	offset = rtw_get_oper_choffset(padapter);
-	bandWidth = rtw_get_oper_bw(padapter);
-	channel = rtw_get_oper_ch(padapter);
-	if(channel >= 1){
-		if(channel <= 14)
-			band = NL80211_BAND_2GHZ;
-		else
-			band =  NL80211_BAND_5GHZ;
+	if (wdev && wdev->netdev)
+		padapter = (_adapter *)rtw_netdev_priv(wdev->netdev);
 
-		control_freq =  ieee80211_channel_to_frequency(channel, band);
+	mlmeext = &(padapter->mlmeextpriv);
 
-		switch(bandWidth){
-		case CHANNEL_WIDTH_5:
-                       width = NL80211_CHAN_WIDTH_5;
-                       center_freq = control_freq;
-                       break;
-		case CHANNEL_WIDTH_10:
-		       width = NL80211_CHAN_WIDTH_10;
-                       center_freq = control_freq;
-                       break;
-		case CHANNEL_WIDTH_20:
-			RTW_INFO("%s width 20\n", __func__);
-			width = NL80211_CHAN_WIDTH_20;
-			center_freq = control_freq;
-			break;
-		case CHANNEL_WIDTH_40:
-			RTW_INFO("%s width 40\n", __func__);
-			width = NL80211_CHAN_WIDTH_40;
-			if(offset == HAL_PRIME_CHNL_OFFSET_LOWER){
-				center_freq = control_freq +10;
-			}else{
-				center_freq = control_freq -10;
-			}
-			break;
-		case CHANNEL_WIDTH_80:
-			RTW_INFO("%s width 80\n", __func__);
-			width = NL80211_CHAN_WIDTH_80;
-			if(offset==HAL_PRIME_CHNL_OFFSET_LOWER){
-				center_freq = control_freq +30;
-			}else{
-				center_freq = control_freq -30;
-			}
-			break;
-		case CHANNEL_WIDTH_160:
-			RTW_INFO("%s width 160\n", __func__);
-			width = NL80211_CHAN_WIDTH_160;
-			if(offset == HAL_PRIME_CHNL_OFFSET_LOWER){
-				center_freq = control_freq +50;
-			}else{
-				center_freq = control_freq -50;
-			}
-			break;
-    		case CHANNEL_WIDTH_80_80:
-			RTW_INFO("%s width 80x80\n", __func__);
-			width = NL80211_CHAN_WIDTH_80P80;
-			if(offset==HAL_PRIME_CHNL_OFFSET_LOWER){
-				center_freq = control_freq +30;
-				center_freq2=center_freq+80;
-			}else{
-				center_freq = control_freq -30;
-				center_freq2=center_freq-80;
-			}
-			break;
-    		case CHANNEL_WIDTH_MAX:
-			RTW_INFO("%s width max\n", __func__);
-			width = NL80211_CHAN_WIDTH_160;
-			break;
-		}
-		chandef->chan = ieee80211_get_channel(wiphy, control_freq);
-		if(chandef->chan == NULL) {
-			chandef->chan = ieee80211_get_channel(wiphy, ieee80211_channel_to_frequency(channel, band));
-			RTW_INFO("%s chan null\n", __func__);
-			if(chandef->chan == NULL) {
-				RTW_INFO("%s chan null\n", __func__);
-				return -EINVAL;
-			}
-		}
-		chandef->width = width;
-		chandef->center_freq1 = center_freq;
-		chandef->center_freq2 = center_freq2;  
-		RTW_INFO("%s : channel %d width %d freq1 %d freq2 %d center_freq %d offset %d\n", __func__, 
-			channel, width, chandef->center_freq1, chandef->center_freq2, chandef->chan->center_freq,
-			rtw_get_oper_choffset(padapter)
-		);
-	}else{
-		return -EINVAL;
+	if (MLME_IS_MONITOR(padapter)) {
+		ch = rtw_get_oper_ch(padapter);
+		bw = rtw_get_oper_bw(padapter);
+		offset = rtw_get_oper_choffset(padapter);
+		ht_option = 1;
+		report = (ch >= 1);
+	} else if (MLME_IS_ASOC(padapter)) {
+#ifdef CONFIG_80211N_HT
+		ht_option = padapter->mlmepriv.htpriv.ht_option;
+#endif /* CONFIG_80211N_HT */
+		ch = mlmeext->cur_channel;
+		bw = mlmeext->cur_bwmode;
+		offset = mlmeext->cur_ch_offset;
+		report = 1;
 	}
-	return 0;
+
+	if (report && rtw_chbw_to_cfg80211_chan_def(wiphy, chandef, ch, bw, offset, ht_option) == _SUCCESS)
+		return 0;
+
+	return -ENODATA;
 }
 
 static void rtw_get_chbwoff_from_cfg80211_chan_def(
@@ -10647,8 +10589,12 @@ static int rtw_cfg80211_init_wiphy(_adapter *adapter, struct wiphy *wiphy)
 #endif
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 3, 0))
+#ifdef CONFIG_P2P
 	wiphy->flags |= WIPHY_FLAG_HAS_REMAIN_ON_CHANNEL;
+#endif
+#ifdef CONFIG_AP_MODE
 	wiphy->flags |= WIPHY_FLAG_HAVE_AP_SME;
+#endif
 	/* remove WIPHY_FLAG_OFFCHAN_TX, because we not support this feature */
 	/* wiphy->flags |= WIPHY_FLAG_OFFCHAN_TX | WIPHY_FLAG_HAVE_AP_SME; */
 #endif
@@ -11103,6 +11049,9 @@ static struct cfg80211_ops rtw_cfg80211_ops = {
 #endif /*CONFIG_GTK_OL*/
 	.get_station = cfg80211_rtw_get_station,
 	.scan = cfg80211_rtw_scan,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 5, 0))
+	.abort_scan = cfg80211_rtw_abort_scan,
+#endif
 	.set_wiphy_params = cfg80211_rtw_set_wiphy_params,
 	.connect = cfg80211_rtw_connect,
 	.disconnect = cfg80211_rtw_disconnect,
@@ -11215,6 +11164,11 @@ static struct cfg80211_ops rtw_cfg80211_ops = {
 #if (KERNEL_VERSION(4, 17, 0) <= LINUX_VERSION_CODE)
 	.external_auth = cfg80211_rtw_external_auth,
 #endif
+#ifdef CONFIG_AP_MODE
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 12, 0))
+	.channel_switch = cfg80211_rtw_channel_switch,
+#endif
+#endif /* #ifdef CONFIG_AP_MODE */
 	.get_channel = cfg80211_rtw_get_channel,
 };
 
@@ -11290,7 +11244,7 @@ int rtw_wiphy_register(struct wiphy *wiphy)
 	rtw_cfgvendor_attach(wiphy);
 #endif
 
-	// rtw_chset_hook_os_channels(chset, wiphy);
+	rtw_chset_hook_os_channels(chset, wiphy);
 
 
 

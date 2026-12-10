@@ -1863,17 +1863,14 @@ u16 rtw_os_recv_select_queue(u8 *msdu, enum rtw_rx_llc_hdl llc_hdl)
 
 static u8 is_rtw_ndev(struct net_device *ndev)
 {
-#ifdef CONFIG_WIRELESS_EXT
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 29))
 	return ndev->netdev_ops
-		&& ndev->netdev_ops->ndo_do_ioctl
-		&& ndev->netdev_ops->ndo_do_ioctl == rtw_ioctl;
+		&& ndev->netdev_ops->ndo_open
+		&& ndev->netdev_ops->ndo_open == netdev_open;
 #else
-	return ndev->do_ioctl
-		&& ndev->do_ioctl == rtw_ioctl;
+	return ndev->open
+		&& ndev->open == netdev_open;
 #endif
-#endif
-	return -1;
 }
 
 static int rtw_ndev_notifier_call(struct notifier_block *nb, unsigned long state, void *ptr)
@@ -2060,7 +2057,7 @@ struct net_device *rtw_init_netdev(_adapter *old_padapter)
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 10, 0))
 	pnetdev->min_mtu = WLAN_MIN_ETHFRM_LEN;
-	pnetdev->mtu = WLAN_DATA_MAXLEN;
+	pnetdev->mtu = ETH_DATA_LEN;
 	pnetdev->max_mtu = WLAN_DATA_MAXLEN;
 #endif
 
